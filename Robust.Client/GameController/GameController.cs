@@ -475,6 +475,13 @@ namespace Robust.Client
                 });
             }
 
+            BindWindowEvents();
+            // Bring display up as soon as resources are mounted.
+            return _clyde.InitializePreWindowing();
+        }
+
+        internal void BindWindowEvents()
+        {
             _clyde.TextEntered += TextEntered;
             _clyde.TextEditing += TextEditing;
             _clyde.MouseMove += MouseMove;
@@ -488,9 +495,6 @@ namespace Robust.Client
                     Shutdown("Main window closed");
                 }
             };
-
-            // Bring display up as soon as resources are mounted.
-            return _clyde.InitializePreWindowing();
         }
 
         private Stream? VerifierExtraLoadHandler(string arg)
