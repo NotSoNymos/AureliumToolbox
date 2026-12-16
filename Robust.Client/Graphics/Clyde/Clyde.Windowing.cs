@@ -102,6 +102,12 @@ namespace Robust.Client.Graphics.Clyde
 
             _windowingThread = Thread.CurrentThread;
 
+            if (OperatingSystem.IsBrowser())
+            {
+                _windowing = new BrowserWindow(this);
+                return _windowing.Init();
+            }
+
             var windowingApi = _cfg.GetCVar(CVars.DisplayWindowingApi);
             IWindowingImpl winImpl;
 

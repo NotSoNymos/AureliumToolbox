@@ -133,6 +133,14 @@ namespace Robust.Client.Graphics.Clyde
                 }
             }
 
+            if (System.OperatingSystem.IsBrowser())
+            {
+                // WebGL 2 exposes ES 3.0 but omits mapped buffers, texture swizzle and restart toggles.
+                _hasGLMapBufferRange = _hasGLMapBufferOes = _hasGLPixelBufferObjects = false;
+                _hasGLTextureSwizzle = _hasGLPrimitiveRestartFixedIndex = false;
+                _hasGLSrgb = false;
+            }
+
             _sawmillOgl.Debug($"  GLES: {_isGLES}");
 
             void CheckGLCap(ref bool cap, string capName, (int major, int minor)? versionMin = null,
