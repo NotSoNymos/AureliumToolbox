@@ -36,7 +36,7 @@ public sealed class RobustServerPackaging
             cancel: cancel);
 
         await RobustSharedPackaging.DoResourceCopy(
-            Path.Combine("RobustToolbox", "Resources"),
+            Path.Combine("AureliumToolbox", "Resources"),
             pass,
             ignoreSet,
             cancel: cancel);

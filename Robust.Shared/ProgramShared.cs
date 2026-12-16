@@ -47,9 +47,9 @@ internal static class ProgramShared
         var relative = startType switch
         {
             StartType.Engine => "../../",
-            StartType.Content => "../../RobustToolbox/",
+            StartType.Content => "../../AureliumToolbox/",
             StartType.Loader => throw new InvalidOperationException(),
-            StartType.ContentAppBundle => "../../../../../RobustToolbox/",
+            StartType.ContentAppBundle => "../../../../../AureliumToolbox/",
             _ => throw new ArgumentOutOfRangeException(nameof(startType), startType, null)
         };
         return PathOffset + relative;

@@ -15,8 +15,8 @@ var outputOption = new Option<FileInfo>("--output", "-o")
 
 var robustOptions = new Option<FileInfo>("--robust")
 {
-    DefaultValueFactory = _ => new FileInfo("RobustToolbox"),
-    Description = "Path to RobustToolbox"
+    DefaultValueFactory = _ => new FileInfo("AureliumToolbox"),
+    Description = "Path to AureliumToolbox"
 }.AcceptExistingOnly();
 
 var updateCommand = new Command("update");
@@ -92,7 +92,7 @@ void MergeRobustSolution(XmlDocument targetDocument, XmlElement targetElement, X
     }
 
     var solutionFile = targetDocument.CreateElement("File");
-    solutionFile.SetAttribute("Path", "RobustToolbox/RobustToolbox.slnx");
+    solutionFile.SetAttribute("Path", "AureliumToolbox/RobustToolbox.slnx");
     rootFolder.AppendChild(solutionFile);
 
     targetElement.AppendChild(rootFolder);
@@ -135,14 +135,14 @@ XmlElement? MapProject(XmlDocument targetDocument, XmlElement rtElement, string[
         return null;
 
     var clone = (XmlElement)targetDocument.ImportNode(rtElement, true);
-    clone.SetAttribute("Path", "RobustToolbox/" + clone.GetAttribute("Path"));
+    clone.SetAttribute("Path", "AureliumToolbox/" + clone.GetAttribute("Path"));
     return clone;
 }
 
 XmlElement MapFile(XmlDocument targetDocument, XmlElement rtElement)
 {
     var clone = (XmlElement)targetDocument.ImportNode(rtElement, true);
-    clone.SetAttribute("Path", "RobustToolbox/" + clone.GetAttribute("Path"));
+    clone.SetAttribute("Path", "AureliumToolbox/" + clone.GetAttribute("Path"));
     return clone;
 }
 
