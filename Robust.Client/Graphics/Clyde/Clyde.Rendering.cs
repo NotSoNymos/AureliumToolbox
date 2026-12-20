@@ -232,12 +232,22 @@ namespace Robust.Client.Graphics.Clyde
 
         private void ProcessRenderCommands()
         {
+#if FERRITE_BROWSER
+            for (var index = 0; index < _queuedRenderCommands.Count; index++)
+            {
+                ref var command = ref _queuedRenderCommands[index];
+#else
             foreach (ref var command in _queuedRenderCommands)
             {
+#endif
                 switch (command.Type)
                 {
                     case RenderCommandType.DrawBatch:
+#if FERRITE_BROWSER
+                        DrawCommandBatch(ref index);
+#else
                         DrawCommandBatch(ref command.DrawBatch);
+#endif
                         break;
 
                     case RenderCommandType.Scissor:
@@ -277,8 +287,14 @@ namespace Robust.Client.Graphics.Clyde
             }
         }
 
+#if FERRITE_BROWSER
+        private void DrawCommandBatch(ref int index)
+        {
+            ref var command = ref _queuedRenderCommands[index].DrawBatch;
+#else
         private void DrawCommandBatch(ref RenderCommandDrawBatch command)
         {
+#endif
             var loadedTexture = _loadedTextures[command.TextureId];
 
             BindVertexArray(BatchVAO.Handle);
@@ -314,6 +330,49 @@ namespace Robust.Client.Graphics.Clyde
 
             SetBlendFunc(loaded.BlendMode);
 
+#if FERRITE_BROWSER
+            // Consecutive batches share all GL state except the primary texture and per-draw uniforms.
+            // Never carry cached bindings across a pass, state command or shader instance change.
+            while (true)
+            {
+                DrawBrowserPrimitive(ref command);
+                if (index + 1 == _queuedRenderCommands.Count)
+                    break;
+
+                ref var next = ref _queuedRenderCommands[index + 1];
+                if (next.Type != RenderCommandType.DrawBatch || next.DrawBatch.ShaderInstance != command.ShaderInstance)
+                    break;
+
+                ref var batch = ref next.DrawBatch;
+                if (batch.TextureId != command.TextureId)
+                {
+                    var texture = _loadedTextures[batch.TextureId];
+                    if (!_hasGLSrgb && texture.IsSrgb != loadedTexture.IsSrgb)
+                        break;
+
+                    // SetTexture restores unit zero after binding the light map.
+                    GL.BindTexture(TextureTarget.Texture2D, texture.OpenGLObject.Handle);
+                    CheckGlError();
+                    if (texture.Size != loadedTexture.Size)
+                        program.SetUniformMaybe(UniITexturePixelSize, Vector2.One / texture.Size);
+                    loadedTexture = texture;
+                }
+
+                if (batch.ModelMatrix != command.ModelMatrix)
+                    program.SetUniformMaybe(UniIModelMatrix, batch.ModelMatrix);
+                if (batch.ScreenUvRect != command.ScreenUvRect)
+                    program.SetUniformMaybe(UniIScreenUvRect, batch.ScreenUvRect);
+                command = ref batch;
+                index++;
+            }
+
+            ResetBlendFunc();
+            GL.BlendEquation(BlendEquationMode.FuncAdd);
+        }
+
+        private void DrawBrowserPrimitive(ref RenderCommandDrawBatch command)
+        {
+#endif
             var primitiveType = MapPrimitiveType(command.PrimitiveType);
             if (command.Indexed)
             {
@@ -327,8 +386,10 @@ namespace Robust.Client.Graphics.Clyde
                 CheckGlError();
             }
 
+#if !FERRITE_BROWSER
             ResetBlendFunc();
             GL.BlendEquation(BlendEquationMode.FuncAdd);
+#endif
 
             _debugStats.LastGLDrawCalls += 1;
         }
