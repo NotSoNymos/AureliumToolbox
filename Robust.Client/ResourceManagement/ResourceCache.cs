@@ -223,6 +223,11 @@ internal sealed partial class ResourceCache : ResourceManager, IResourceCacheInt
             {
                 res.Dispose();
             }
+#if FERRITE_BROWSER
+            foreach (var page in _browserPages)
+                page.Dispose();
+            _browserPages.Clear();
+#endif
         }
 
         disposed = true;
