@@ -147,6 +147,10 @@ public sealed partial class ProfManager
         [CallerFilePath] string? filePath = null,
         [CallerMemberName] string? memberName = null)
     {
+#if FERRITE_BROWSER
+        if (!IsEnabled && !IsTracyEnabled)
+            return default;
+#endif
         return new ValueGuard(this, text, lineNumber, filePath, memberName);
     }
 
@@ -213,6 +217,10 @@ public sealed partial class ProfManager
         [CallerFilePath] string? filePath = null,
         [CallerMemberName] string? memberName = null)
     {
+#if FERRITE_BROWSER
+        if (!IsEnabled && !IsTracyEnabled)
+            return default;
+#endif
         var start = WriteGroupStart();
         return new GroupGuard(this, start, name, color ?? Color.Black, lineNumber, filePath, memberName);
     }
@@ -305,6 +313,10 @@ public sealed partial class ProfManager
 
         public void Dispose()
         {
+#if FERRITE_BROWSER
+            if (_mgr == null)
+                return;
+#endif
             _mgr.WriteGroupEnd(_startIndex, _groupName, _sampler);
             if (_mgr.IsTracyEnabled)
                 TracyZone?.Dispose();
@@ -357,6 +369,10 @@ public sealed partial class ProfManager
 
         public void Dispose()
         {
+#if FERRITE_BROWSER
+            if (_mgr == null)
+                return;
+#endif
             _mgr.WriteValue(_text, _sampler);
             if (_mgr.IsTracyEnabled)
                 _tracyZone?.Dispose();
