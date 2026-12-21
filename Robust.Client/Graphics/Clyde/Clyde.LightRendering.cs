@@ -1570,6 +1570,23 @@ namespace Robust.Client.Graphics.Clyde
             using var _p = DebugGroup(nameof(UpdateOcclusionGeometry));
 
             var xforms = _entityManager.GetEntityQuery<TransformComponent>();
+#if FERRITE_BROWSER
+            if (CanReuseOcclusion(map, expandedBounds, xforms))
+            {
+                _debugStats.Occluders += _occluderRenderEntries.Count;
+                if (_lastOcclusionEye != eyePosition)
+                {
+                    _lastOcclusionLimit = -1;
+                    UploadSourceOcclusionDepthGeometry(eyePosition);
+                    _lastOcclusionEye = eyePosition;
+                    _lastOcclusionLimit = _maxOccluders;
+                }
+                return;
+            }
+            _lastOcclusionLimit = -1;
+            _lastOcclusionInputs.Clear();
+            _lastOcclusionPolygon.Clear();
+#endif
             var sharedBoundaryEdges = _occluderSharedBoundaryEdges;
             var boundarySegments = _occluderBoundarySegments;
             var visibleBoundaryVertices = _occluderVisibleBoundaryVertices;
@@ -1601,7 +1618,19 @@ namespace Robust.Client.Graphics.Clyde
                 boundaryVertexDirections,
                 convexBoundaryVertices);
 
+#if FERRITE_BROWSER
+            _exposedBoundary.Clear();
+            foreach (var edge in boundarySegments)
+            {
+                if (!sharedBoundaryEdges.Contains(OccluderEdgeKey.From(edge)))
+                    _exposedBoundary.Add(edge);
+            }
+#endif
             UploadSourceOcclusionDepthGeometry(eyePosition);
+#if FERRITE_BROWSER
+            _lastOcclusionEye = eyePosition;
+            _lastOcclusionLimit = _maxOccluders;
+#endif
         }
 
         private void BuildFrameOccluderGeometry(
@@ -1695,6 +1724,11 @@ namespace Robust.Client.Graphics.Clyde
 
                         var worldTransform = _transformSystem.GetWorldMatrix(transform, xforms);
 
+#if FERRITE_BROWSER
+                        _lastOcclusionInputs.Add((worldTransform, polygon.Length, occluder.OccludingEdges,
+                            worldTransform.TransformBox(occluder.LocalBounds).Intersects(expandedBounds)));
+                        _lastOcclusionPolygon.AddRange(polygon);
+#endif
                         // Build source-dependent corner topology from the cached client-side shared edge mask.
                         AddOccluderBoundaryEdges(
                             polygon,
@@ -1783,11 +1817,15 @@ namespace Robust.Client.Graphics.Clyde
             var convexBoundaryVertices = _occluderConvexBoundaryVertices;
             var sharedVertexEdges = _occluderSharedVertexEdges;
 
+#if FERRITE_BROWSER
+            UpdateVisibleBoundary(sourcePosition);
+#else
             BuildVisibleBoundaryVertices(
                 boundarySegments,
                 sharedBoundaryEdges,
                 sourcePosition,
                 visibleBoundaryVertices);
+#endif
 
             bool TryWriteFaceOfBuffer(Vector4 vec)
             {

@@ -62,6 +62,17 @@ public sealed partial class SpriteSystem
         if (!sprite.Comp.IsInert)
             _queuedFrameUpdate.Add(sprite);
 
+#if FERRITE_BROWSER
+        // The common axis-aligned case needs neither angle reduction nor a matrix multiply.
+        if (worldRotation.Theta == 0 && eyeRotation.Theta == 0 && !sprite.Comp.GranularLayersRendering &&
+            sprite.Comp.LocalMatrix.IsIdentity)
+        {
+            var translation = Matrix3x2.CreateTranslation(worldPosition);
+            foreach (var layer in sprite.Comp.Layers)
+                RenderLayer(layer, drawingHandle, ref translation, Angle.Zero, overrideDirection);
+            return;
+        }
+#endif
         var angle = worldRotation + eyeRotation; // angle on-screen. Used to decide the direction of 4/8 directional RSIs
         angle = angle.Reduced().FlipPositive();  // Reduce the angles to fix math shenanigans
 
@@ -163,7 +174,11 @@ public sealed partial class SpriteSystem
         }
 
         // Set the drawing transform for this layer
+#if FERRITE_BROWSER
+        var transformMatrix = layerMatrix.IsIdentity ? spriteMatrix : Matrix3x2.Multiply(layerMatrix, spriteMatrix);
+#else
         var transformMatrix = Matrix3x2.Multiply(layerMatrix, spriteMatrix);
+#endif
         drawingHandle.SetTransform(in transformMatrix);
 
         if (layer.Shader != null)
