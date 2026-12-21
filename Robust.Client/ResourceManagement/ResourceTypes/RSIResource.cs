@@ -39,6 +39,10 @@ namespace Robust.Client.ResourceManagement
             var loadStepData = new LoadStepData {Path = path};
             var manager = dependencies.Resolve<IResourceManager>();
             LoadPreTexture(manager, ref loadStepData);
+#if FERRITE_BROWSER
+            if (dependencies.Resolve<IResourceCacheInternal>() is not ResourceCache cache ||
+                !cache.TryPackBrowserRsi(ref loadStepData))
+#endif
             LoadTexture(dependencies.Resolve<IClyde>(), ref loadStepData);
             LoadPostTexture(ref loadStepData);
             LoadFinish(dependencies.Resolve<IResourceCacheInternal>(), ref loadStepData);
