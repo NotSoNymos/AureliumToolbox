@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -58,7 +59,20 @@ internal partial class Clyde
         public void WindowSetVisible(WindowReg window, bool visible) => window.IsVisible = visible;
         public Task<string> ClipboardGetText(WindowReg window) => Task.FromResult(_clipboard);
         public void ClipboardSetText(WindowReg window, string text) => _clipboard = text;
-        public string? KeyGetName(Keyboard.Key key) => null;
+        public readonly Dictionary<Keyboard.Key, string> KeyNames = new();
+
+        public string? KeyGetName(Keyboard.Key key)
+        {
+            if (KeyNames.TryGetValue(key, out var label))
+                return label;
+
+            return key switch
+            {
+                Keyboard.Key.Unknown => null,
+                >= Keyboard.Key.Num0 and <= Keyboard.Key.Num9 => ((int) key - (int) Keyboard.Key.Num0).ToString(),
+                _ => key.ToString()
+            };
+        }
         public ICursor CursorGetStandard(StandardCursorShape shape) => new Cursor();
         public ICursor CursorCreate(Image<Rgba32> image, Vector2i hotSpot) => new Cursor();
         public uint? WindowGetX11Id(WindowReg window) => null;

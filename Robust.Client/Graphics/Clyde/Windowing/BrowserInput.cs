@@ -11,10 +11,21 @@ internal partial class Clyde
     // Feed the same dispatch queue as SDL. Called on the browser thread before ProcessInput.
     internal void BrowserEvent(string kind, string value, int flags, float x, float y)
     {
-        if (_windowing is not BrowserWindow || _mainWindow is not { } window)
+        if (_windowing is not BrowserWindow browser || _mainWindow is not { } window)
             throw new InvalidOperationException();
         switch (kind)
         {
+            case "layout":
+                // Like SDL, notify listeners via the queue after the map has been replaced.
+                browser.KeyNames.Clear();
+                SendInputModeChanged();
+                break;
+            case "label":
+                if (Enum.TryParse<Keyboard.Key>(value, out var code) && Enum.IsDefined(code) &&
+                    code != Keyboard.Key.Unknown && System.Text.Rune.TryCreate(flags, out var rune) &&
+                    !System.Text.Rune.IsControl(rune))
+                    browser.KeyNames[code] = rune.ToString();
+                break;
             case "size":
                 var old = window.FramebufferSize;
                 var size = new Vector2i((int)x, (int)y);
