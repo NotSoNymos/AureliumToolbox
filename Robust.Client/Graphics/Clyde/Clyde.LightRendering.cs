@@ -889,7 +889,23 @@ namespace Robust.Client.Graphics.Clyde
 
             // Multi-iteration gaussian blur.
 #if FERRITE_BROWSER
+            // The currently bound target is the caller, not the destination of
+            // these draws. Decoding the sRGB copy six times without encoding
+            // the intermediates extinguishes even uniformly lit backgrounds.
+            if (!_hasGLSrgb && RtToLoaded(rTexture).Name == "enlarged-light-copy" &&
+                RtToLoaded(blurTexture).Name == "enlarged-light-blur" &&
+                rTexture.Texture.IsSrgb && blurTexture.Texture.IsSrgb)
+                shader.SetUniformMaybe("SRGB_EMU_CONFIG", Vector2.One);
+
             var prefix = BrowserBlurPrefix(rTexture, blurTexture, viewport.Size, factor, proj, view, out var resume);
+            if (!resume && TryBrowserMask(rTexture, blurTexture, factor))
+            {
+                // No fifth pass was written. Never mark scratch as reusable.
+                prefix?.Reject();
+                PopRenderStateFull(state);
+                BrowserPhase?.Invoke("blurEnd", 0);
+                return;
+            }
             if (resume)
             {
                 // The private scratch target still contains pass five. Recreate
