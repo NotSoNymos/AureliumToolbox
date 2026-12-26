@@ -335,7 +335,17 @@ namespace Robust.Client.Graphics.Clyde
             // Never carry cached bindings across a pass, state command or shader instance change.
             while (true)
             {
-                DrawBrowserPrimitive(ref command);
+                if ((BrowserStaticPasses & 1024) != 0 && CanCopyBrowserViewport(command, loadedTexture))
+                {
+                    program.SetUniformMaybe("SRGB_EMU_CONFIG", Vector2.Zero);
+                    DrawBrowserPrimitive(ref command);
+                    program.SetUniformMaybe("SRGB_EMU_CONFIG", Vector2.One);
+                    BrowserPhase?.Invoke("viewportCopy", loadedTexture.Width * loadedTexture.Height);
+                }
+                else
+                {
+                    DrawBrowserPrimitive(ref command);
+                }
                 if (index + 1 == _queuedRenderCommands.Count)
                     break;
 
