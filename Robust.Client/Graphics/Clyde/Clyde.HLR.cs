@@ -654,9 +654,15 @@ namespace Robust.Client.Graphics.Clyde
                 SetProjViewFull(proj, view);
 
                 // Smugleaf moment
+#if FERRITE_BROWSER
+                BeginBrowserProducer(rt, clearColor);
+#endif
                 a();
 
                 FlushRenderQueue();
+#if FERRITE_BROWSER
+                EndBrowserProducer(rt);
+#endif
             }
 
             FenceRenderTarget(rt);

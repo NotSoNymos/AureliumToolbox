@@ -826,12 +826,31 @@ namespace Robust.Client.Graphics.Clyde
                 MapLightComponent.DefaultColor;
         }
 
+#if FERRITE_BROWSER
+        // The browser host installs this only during a trace. Distinguish the two
+        // equal-sized targets by their owner, never by order or pixel dimensions.
+        internal Action<string, double>? BrowserPhase = null;
+
+        private string BrowserBlurSource(IClydeViewport viewport, RenderTexture target)
+        {
+            if (ReferenceEquals(target, viewport.LightRenderTarget)) return "light";
+            return RtToLoaded(target).Name switch
+            {
+                "ambient-occlusion-target" => "ao",
+                "enlarged-light-copy" => "background",
+                _ => "other",
+            };
+        }
+#endif
         /// <inheritdoc/>
         public void BlurRenderTarget(IClydeViewport viewport, IRenderTarget target, IRenderTarget blurBuffer, IEye eye, float multiplier)
         {
             if (target is not RenderTexture rTexture || blurBuffer is not RenderTexture blurTexture)
                 return;
 
+#if FERRITE_BROWSER
+            BrowserPhase?.Invoke(BrowserBlurSource(viewport, rTexture), 6d * target.Size.X * target.Size.Y);
+#endif
             using var _ = DebugGroup(nameof(BlurRenderTarget));
 
             var state = PushRenderStateFull();
@@ -863,6 +882,17 @@ namespace Robust.Client.Graphics.Clyde
             var factor = facBase * (multiplier / cameraSize);
 
             // Multi-iteration gaussian blur.
+#if FERRITE_BROWSER
+            if (_browserProducers.Find(rTexture.Handle.Value) is { } producer)
+            {
+                producer.Value(blurTexture.Handle);
+                producer.Value(viewport.Size);
+                producer.Value(factor);
+                producer.Value(proj);
+                producer.Value(view);
+                ObserveBrowserProducer(producer, BrowserBlurSource(viewport, rTexture));
+            }
+#endif
             for (var i = 3; i > 0; i--)
             {
                 var scale = (i + 1) * factor;
@@ -887,10 +917,16 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             PopRenderStateFull(state);
+#if FERRITE_BROWSER
+            BrowserPhase?.Invoke("blurEnd", 0);
+#endif
         }
 
         private void BlurOntoWalls(Viewport viewport, IEye eye)
         {
+#if FERRITE_BROWSER
+            BrowserPhase?.Invoke("wall", 6d * viewport.WallBleedIntermediateRenderTarget1.Size.X * viewport.WallBleedIntermediateRenderTarget1.Size.Y);
+#endif
             using var _ = DebugGroup(nameof(BlurOntoWalls));
 
             IsBlending = false;
@@ -944,6 +980,9 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             IsBlending = true;
+#if FERRITE_BROWSER
+            BrowserPhase?.Invoke("blurEnd", 0);
+#endif
             // We didn't trample over the old _currentMatrices so just roll it back.
             SetProjViewBuffer(_currentMatrixProj, _currentMatrixView);
         }

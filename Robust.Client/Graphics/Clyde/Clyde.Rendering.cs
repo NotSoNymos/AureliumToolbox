@@ -449,6 +449,9 @@ namespace Robust.Client.Graphics.Clyde
         {
             // Finish any batches that may have been WiP.
             BreakBatch();
+#if FERRITE_BROWSER
+            if (_browserWriting is { Recording: true } producer) RecordBrowserBatch(producer);
+#endif
 
             BindVertexArray(BatchVAO.Handle);
             CheckGlError();
@@ -458,6 +461,9 @@ namespace Robust.Client.Graphics.Clyde
 
             if (BatchVertexIndex != 0)
             {
+#if FERRITE_BROWSER
+                BrowserPhase?.Invoke("upload", BatchVertexIndex * Unsafe.SizeOf<Vertex2D>() + BatchIndexIndex * sizeof(ushort));
+#endif
                 BatchVBO.Reallocate(new Span<Vertex2D>(BatchVertexData, 0, BatchVertexIndex));
                 BatchVertexIndex = 0;
 

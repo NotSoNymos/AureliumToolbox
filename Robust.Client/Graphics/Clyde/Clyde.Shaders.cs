@@ -135,6 +135,9 @@ namespace Robust.Client.Graphics.Clyde
             loaded.Program.Delete();
 
             loaded.Program = program;
+#if FERRITE_BROWSER
+            ResetBrowserProducers();
+#endif
 
             if (_hasGLUniformBuffers)
             {
