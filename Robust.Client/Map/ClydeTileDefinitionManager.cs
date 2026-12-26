@@ -28,6 +28,9 @@ namespace Robust.Client.Map
 
         private ISawmill _sawmill = default!;
 
+#if FERRITE_BROWSER
+        internal Image<Rgba32>? BrowserTiles;
+#endif
         private Texture? _tileTextureAtlas;
 
         public Texture TileTextureAtlas => _tileTextureAtlas ?? Texture.Transparent;
@@ -95,6 +98,10 @@ namespace Robust.Client.Map
         {
             var sw = RStopwatch.StartNew();
             var tileRegs = new Dictionary<(int Id, Direction Direction), Box2[]>();
+#if FERRITE_BROWSER
+            BrowserTiles?.Dispose();
+            BrowserTiles = null;
+#endif
             _tileTextureAtlas = null;
 
             var defList = TileDefs.Where(t => t.Sprite != null).ToList();
@@ -245,6 +252,13 @@ namespace Robust.Client.Map
 
             _tileRegions = tileRegs.ToFrozenDictionary();
             _tileTextureAtlas = Texture.LoadFromImage(sheet, "Tile Atlas");
+#if FERRITE_BROWSER
+            if (IoCManager.Resolve<IClyde>() is Graphics.Clyde.Clyde clyde &&
+                (clyde.BrowserStaticPasses & 16) != 0 && (long) imgWidth * imgHeight <= 4096 * 4096)
+                BrowserTiles = sheet;
+            else
+                sheet.Dispose();
+#endif
             _sawmill.Debug($"Tile atlas took {sw.Elapsed} to build");
         }
 

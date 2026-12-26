@@ -387,6 +387,9 @@ namespace Robust.Client.Graphics.Clyde
                 return;
             }
 
+#if FERRITE_BROWSER
+            if (!KeepShadowAtlas(count))
+#endif
             using (DebugGroup("Draw shadow depth"))
             using (_prof.Group("Draw shadow depth"))
             {
@@ -412,6 +415,9 @@ namespace Robust.Client.Graphics.Clyde
                 }
 
                 FinalizeDepthDraw();
+#if FERRITE_BROWSER
+                _shadowRows?.SavePrefix(RtToLoaded(_shadowRenderTarget).BrowserBinding);
+#endif
             }
 
             IsStencilling = true;
@@ -1844,6 +1850,9 @@ namespace Robust.Client.Graphics.Clyde
 
         private void UploadSourceOcclusionDepthGeometry(Vector2 sourcePosition)
         {
+#if FERRITE_BROWSER
+            _shadowRows?.Reject();
+#endif
             var maxDepthFaces = _occluderRenderEdges.Count;
             var maxDepthVertices = maxDepthFaces * 4;
             var maxDepthIndices = maxDepthFaces * GetQuadBatchIndexCount();

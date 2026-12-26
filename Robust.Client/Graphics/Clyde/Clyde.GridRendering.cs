@@ -95,12 +95,22 @@ namespace Robust.Client.Graphics.Clyde
                 gridProgram.SetUniform(UniIModelMatrix, matrix);
                 var enumerator = _mapSystem.GetMapChunks(mapGrid.Owner, mapGrid.Comp, worldBounds);
 
+#if FERRITE_BROWSER
+                var aligned = (BrowserStaticPasses & 16) != 0 && eye.Rotation == Angle.Zero &&
+                    eye.Scale * viewport.RenderScale == Vector2.One && matrix.M11 == 1 && matrix.M22 == 1 &&
+                    matrix.M12 == 0 && matrix.M21 == 0;
+#endif
                 // Handle base texture updates.
                 while (enumerator.MoveNext(out var chunk))
                 {
                     DebugTools.Assert(chunk.FilledTiles > 0);
                     var datum = EnsureChunkInitialized(data, chunk, mapGrid);
 
+#if FERRITE_BROWSER
+                    if (datum.Floor != null && (!aligned || datum.Atlas != _tileDefinitionManager.TileTextureAtlas))
+                        datum.Dirty = true;
+                    datum.AllowFloor = aligned;
+#endif
                     if (!datum.Dirty)
                         continue;
 
@@ -141,6 +151,10 @@ namespace Robust.Client.Graphics.Clyde
 
                 enumerator = _mapSystem.GetMapChunks(mapGrid.Owner, mapGrid.Comp, worldBounds);
 
+#if FERRITE_BROWSER
+                if ((BrowserStaticPasses & 16) != 0)
+                    SetTexture(TextureUnit.Texture0, _tileDefinitionManager.TileTextureAtlas);
+#endif
                 // Draw chunks
                 while (enumerator.MoveNext(out var chunk))
                 {
@@ -148,6 +162,13 @@ namespace Robust.Client.Graphics.Clyde
                     DebugTools.Assert(datum.TileCount > 0);
                     if (datum.TileCount > 0)
                     {
+#if FERRITE_BROWSER
+                        if (datum.Floor != null)
+                        {
+                            SetTexture(TextureUnit.Texture0, datum.Floor);
+                            BrowserPhase?.Invoke("floorTiles", chunk.FilledTiles);
+                        }
+#endif
                         BindVertexArray(datum.VAO);
                         CheckGlError();
 
@@ -156,6 +177,10 @@ namespace Robust.Client.Graphics.Clyde
                         CheckGlError();
                     }
 
+#if FERRITE_BROWSER
+                    if (datum.Floor != null)
+                        SetTexture(TextureUnit.Texture0, _tileDefinitionManager.TileTextureAtlas);
+#endif
                     if (_drawTileEdges && datum.EdgeCount > 0)
                     {
                         BindVertexArray(datum.EdgeVAO);
@@ -272,6 +297,11 @@ namespace Robust.Client.Graphics.Clyde
                 }
             }
 
+#if FERRITE_BROWSER
+            ReleaseFloor(datum);
+            if (datum.AllowFloor && i == chunkSize * chunkSize && TryBakeFloor(datum, chunk, vertexBuffer))
+                i = 1;
+#endif
             var indexSlice = indexBuffer[..(i * GetQuadBatchIndexCount())];
             var vertSlice = vertexBuffer[..(i * 4)];
 
@@ -420,6 +450,9 @@ namespace Robust.Client.Graphics.Clyde
 
         private void DeleteChunk(MapChunkData data)
         {
+#if FERRITE_BROWSER
+            ReleaseFloor(data);
+#endif
             DeleteVertexArray(data.VAO);
             CheckGlError();
             data.VBO.Delete();
@@ -543,6 +576,11 @@ namespace Robust.Client.Graphics.Clyde
 
         private sealed class MapChunkData
         {
+#if FERRITE_BROWSER
+            public OwnedTexture? Floor;
+            public Texture? Atlas;
+            public bool AllowFloor;
+#endif
             public bool EdgeDirty = true;
             public bool Dirty = true;
 
