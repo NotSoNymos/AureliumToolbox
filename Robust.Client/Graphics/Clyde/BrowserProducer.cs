@@ -28,6 +28,33 @@ internal sealed class BrowserProducer(int capacity)
         _scratchBinding = binding;
     }
 
+    // A single eligible geometry range aliases the immutable captured key;
+    // never keep a pointer to Clyde's reusable batch arrays across flushes.
+    private int _vertexOffset, _vertexBytes, _indexOffset, _indexBytes;
+    public ReadOnlySpan<byte> Vertices => _valid && _vertexBytes > 0 ? _bytes.AsSpan(_vertexOffset, _vertexBytes) : default;
+    public ReadOnlySpan<byte> Indices => _valid && _vertexBytes > 0 ? _bytes.AsSpan(_indexOffset, _indexBytes) : default;
+    public ReadOnlySpan<byte> ClearColor => _valid && _vertexBytes > 0 ? _bytes.AsSpan(0, 16) : default;
+
+    public void MaskBatch(int vertexBytes, int indexBytes, bool eligible)
+    {
+        if (!Recording || !eligible || _vertexBytes != 0 || _cursor < 16 ||
+            vertexBytes <= 0 || indexBytes <= 0 || vertexBytes > _bytes.Length - _cursor - 8 ||
+            indexBytes > _bytes.Length - _cursor - vertexBytes - 8)
+        {
+            _vertexBytes = -1;
+            return;
+        }
+        // Vertex and index pointers go straight to native code. Command
+        // metadata includes bytes and booleans, so pad before both blocks.
+        while (Recording && (_cursor & 3) != 0) Value((byte) 0);
+        if (!Recording) return;
+        // Each Block below starts with a 32-bit element count.
+        _vertexOffset = _cursor + sizeof(int);
+        _vertexBytes = vertexBytes;
+        _indexOffset = _vertexOffset + vertexBytes + sizeof(int);
+        _indexBytes = indexBytes;
+    }
+
     public uint Frame { get; private set; }
 
     public void Begin(uint frame)
@@ -35,6 +62,7 @@ internal sealed class BrowserProducer(int capacity)
         _equal = _valid && !Recording;
         Frame = frame;
         _cursor = 0;
+        _vertexBytes = 0;
         Recording = true;
         _valid = false;
     }
