@@ -458,6 +458,9 @@ namespace Robust.Client.Graphics.Clyde
 
             if (BatchVertexIndex != 0)
             {
+#if FERRITE_BROWSER
+                BrowserPhase?.Invoke("upload", BatchVertexIndex * Unsafe.SizeOf<Vertex2D>() + BatchIndexIndex * sizeof(ushort));
+#endif
                 BatchVBO.Reallocate(new Span<Vertex2D>(BatchVertexData, 0, BatchVertexIndex));
                 BatchVertexIndex = 0;
 
