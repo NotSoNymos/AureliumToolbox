@@ -16,6 +16,18 @@ internal sealed class BrowserProducer(int capacity)
     public bool Recording { get; private set; }
     public long Revision { get; private set; }
     public long SavedRevision { get; set; } = -1;
+    public long SourceBinding { get; set; } = -1;
+    private long _scratchBinding = -1;
+
+    public bool CanResume(long binding) => _scratchBinding == binding && SavedRevision == Revision && _valid;
+
+    public void SavePrefix(long binding)
+    {
+        if (!_valid || Recording) return;
+        SavedRevision = Revision;
+        _scratchBinding = binding;
+    }
+
     public uint Frame { get; private set; }
 
     public void Begin(uint frame)
@@ -31,7 +43,7 @@ internal sealed class BrowserProducer(int capacity)
     {
         Recording = false;
         _valid = false;
-        SavedRevision = -1;
+        SavedRevision = SourceBinding = _scratchBinding = -1;
     }
 
     public void Value<T>(T value) where T : unmanaged =>

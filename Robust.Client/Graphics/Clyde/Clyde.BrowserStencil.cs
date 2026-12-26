@@ -24,7 +24,7 @@ internal partial class Clyde
         key.Block<WorldRect>(rects);
         var hit = key.Finish();
         BrowserPhase?.Invoke(hit ? "meshHit" : "meshMiss", rects.Length);
-        if (!hit) return false;
+        if (!hit || (BrowserStaticPasses & 8) != 0) return false;
 
         _stencilVertices.AsSpan(0, rects.Length * 4).CopyTo(BatchVertexData.AsSpan(BatchVertexIndex));
         for (var i = 0; i < rects.Length; i++)
@@ -38,9 +38,16 @@ internal partial class Clyde
     private void SaveStencil(int count)
     {
         if (_stencilKey == null) return;
+        if ((BrowserStaticPasses & 8) != 0 && _stencilKey.CanResume(0) && _stencilVertices != null)
+        {
+            var actual = System.Runtime.InteropServices.MemoryMarshal.AsBytes(BatchVertexData.AsSpan(BatchVertexIndex - count * 4, count * 4));
+            var expected = System.Runtime.InteropServices.MemoryMarshal.AsBytes(_stencilVertices.AsSpan(0, count * 4));
+            if (!actual.SequenceEqual(expected)) throw new InvalidOperationException("Grid stencil cache mismatch");
+            BrowserPhase?.Invoke("meshVerified", count);
+        }
         _stencilVertices ??= new Vertex2D[4 * StencilQuads];
         BatchVertexData.AsSpan(BatchVertexIndex - count * 4, count * 4).CopyTo(_stencilVertices);
-        _stencilKey.SavedRevision = _stencilKey.Revision;
+        _stencilKey.SavePrefix(0);
     }
 }
 #endif

@@ -35,7 +35,12 @@ internal partial class Clyde
         if (BrowserPhase == null && (BrowserStaticPasses & 6) == 0 || _currentViewport is not { Eye: { } eye } viewport) return;
         var surface = RtToLoaded(target);
         if (surface.Name is not ("ambient-occlusion-target" or "enlarged-light-copy" or "non-space-grid-stencil")) return;
-        if (surface.Name == "non-space-grid-stencil" && BrowserPhase == null) return;
+        if (BrowserPhase == null && (BrowserStaticPasses & (surface.Name switch
+            {
+                "ambient-occlusion-target" => 2,
+                "enlarged-light-copy" => 4,
+                _ => 0,
+            })) == 0) return;
         if (_browserViewport != viewport.Id || !ReferenceEquals(_browserEye, eye) || _browserMap != eye.Position.MapId)
         {
             ResetBrowserProducers();
@@ -52,11 +57,13 @@ internal partial class Clyde
             producer.Begin(_gameTiming.CurFrame);
             producer.Value(clear.Value);
         }
-        else if (!producer.Recording || producer.Frame != _gameTiming.CurFrame)
+        else if (!producer.Recording || producer.Frame != _gameTiming.CurFrame ||
+                 producer.SourceBinding + 1 != surface.BrowserBinding)
         {
             producer.Reject();
             return;
         }
+        producer.SourceBinding = surface.BrowserBinding;
         producer.Value(target.Handle);
         producer.Value(surface.TextureHandle);
         producer.Value(surface.Size);

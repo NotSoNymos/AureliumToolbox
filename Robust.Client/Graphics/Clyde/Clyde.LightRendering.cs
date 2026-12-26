@@ -883,15 +883,18 @@ namespace Robust.Client.Graphics.Clyde
 
             // Multi-iteration gaussian blur.
 #if FERRITE_BROWSER
-            if (_browserProducers.Find(rTexture.Handle.Value) is { } producer)
+            var prefix = BrowserBlurPrefix(rTexture, blurTexture, viewport.Size, factor, proj, view, out var resume);
+            if (resume)
             {
-                producer.Value(blurTexture.Handle);
-                producer.Value(viewport.Size);
-                producer.Value(factor);
-                producer.Value(proj);
-                producer.Value(view);
-                ObserveBrowserProducer(producer, BrowserBlurSource(viewport, rTexture));
+                // The private scratch target still contains pass five. Recreate
+                // pass six in the freshly cleared source, with the original shader.
+                shader.SetUniformMaybe("radius", 2 * factor);
+                SetTexture(TextureUnit.Texture0, blurTexture.Texture);
+                BindRenderTargetImmediate(RtToLoaded(rTexture));
+                shader.SetUniformMaybe("direction", Vector2.UnitY);
+                _drawQuad(Vector2.Zero, viewport.Size, Matrix3x2.Identity, shader);
             }
+            else
 #endif
             for (var i = 3; i > 0; i--)
             {
@@ -905,6 +908,10 @@ namespace Robust.Client.Graphics.Clyde
                 shader.SetUniformMaybe("direction", Vector2.UnitX);
                 _drawQuad(Vector2.Zero, viewport.Size, Matrix3x2.Identity, shader);
 
+#if FERRITE_BROWSER
+                if (i == 1 && prefix != null && (BrowserStaticPasses & 8) != 0)
+                    BrowserPhase?.Invoke("verifyPrefix", rTexture.Handle.Value);
+#endif
                 SetTexture(TextureUnit.Texture0, blurTexture.Texture);
 
                 BindRenderTargetImmediate(RtToLoaded(rTexture));
@@ -918,6 +925,7 @@ namespace Robust.Client.Graphics.Clyde
 
             PopRenderStateFull(state);
 #if FERRITE_BROWSER
+            prefix?.SavePrefix(RtToLoaded(blurTexture).BrowserBinding);
             BrowserPhase?.Invoke("blurEnd", 0);
 #endif
         }
