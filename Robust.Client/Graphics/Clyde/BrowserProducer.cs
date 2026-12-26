@@ -37,7 +37,9 @@ internal sealed class BrowserProducer(int capacity)
     public void Value<T>(T value) where T : unmanaged =>
         Append(MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref value, 1)));
 
-    public void Block<T>(Span<T> data) where T : unmanaged
+    public void Block<T>(Span<T> data) where T : unmanaged => Block<T>((ReadOnlySpan<T>) data);
+
+    public void Block<T>(ReadOnlySpan<T> data) where T : unmanaged
     {
         Value(data.Length);
         Append(MemoryMarshal.AsBytes(data));
