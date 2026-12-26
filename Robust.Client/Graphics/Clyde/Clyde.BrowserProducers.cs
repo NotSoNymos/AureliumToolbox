@@ -1,5 +1,7 @@
 #if FERRITE_BROWSER
 using System;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using Robust.Shared.Graphics;
 using Robust.Shared.Maths;
 
@@ -32,13 +34,13 @@ internal partial class Clyde
             _browserWriting = null;
             return;
         }
-        if (BrowserPhase == null && (BrowserStaticPasses & 6) == 0 || _currentViewport is not { Eye: { } eye } viewport) return;
+        if (BrowserPhase == null && (BrowserStaticPasses & (6 | 512)) == 0 || _currentViewport is not { Eye: { } eye } viewport) return;
         var surface = RtToLoaded(target);
         if (surface.Name is not ("ambient-occlusion-target" or "enlarged-light-copy" or "non-space-grid-stencil")) return;
         if (BrowserPhase == null && (BrowserStaticPasses & (surface.Name switch
             {
-                "ambient-occlusion-target" => 2,
-                "enlarged-light-copy" => 4,
+                "ambient-occlusion-target" => 2 | 512,
+                "enlarged-light-copy" => 4 | 512,
                 _ => 0,
             })) == 0) return;
         if (_browserViewport != viewport.Id || !ReferenceEquals(_browserEye, eye) || _browserMap != eye.Position.MapId)
@@ -102,6 +104,19 @@ internal partial class Clyde
         {
             producer.Value(command.DrawBatch);
             producer.Value(_shaderInstances[command.DrawBatch.ShaderInstance].BlendMode);
+        }
+        if ((BrowserStaticPasses & 512) != 0 && _queuedRenderCommands.Count != 0)
+        {
+            ref var draw = ref _queuedRenderCommands[0].DrawBatch;
+            var size = _currentRenderTarget.Size;
+            CalcScreenMatrices(size, out var projection, out var view);
+            var eligible = _queuedRenderCommands.Count == 1 && draw.Indexed && draw.StartIndex == 0 &&
+                draw.Count == BatchIndexIndex && draw.PrimitiveType == BatchPrimitiveType.TriangleList &&
+                draw.ModelMatrix == Matrix3x2.Identity && _currentMatrixProj == projection && _currentMatrixView == view &&
+                _currentScissorState == null && !_currentRenderTarget.FlipY &&
+                _shaderInstances[draw.ShaderInstance].BlendMode is ShaderBlendMode.Mix or ShaderBlendMode.Normal &&
+                Unsafe.SizeOf<Vertex2D>() == 40 && Unsafe.SizeOf<Color>() == 16;
+            producer.MaskBatch(BatchVertexIndex * Unsafe.SizeOf<Vertex2D>(), BatchIndexIndex * sizeof(ushort), eligible);
         }
         producer.Block(BatchVertexData.AsSpan(0, BatchVertexIndex));
         producer.Block(BatchIndexData.AsSpan(0, BatchIndexIndex));

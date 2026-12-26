@@ -11,25 +11,42 @@ internal partial class Clyde
     [DllImport("clyde")]
     private static extern int clyde_mask_filter(int width, int height, float factor, int background);
 
-    private bool TryBrowserMask(RenderTexture source, RenderTexture scratch, float factor)
+    [DllImport("clyde")]
+    private static extern unsafe int clyde_mask_geometry(int width, int height, float factor, int background,
+        byte* clear, byte* vertices, int count, byte* indices, int elements);
+
+    private unsafe bool TryBrowserMask(RenderTexture source, RenderTexture scratch, float factor, BrowserProducer? producer)
     {
-        if ((BrowserStaticPasses & (128 | 256)) == 0 || _currentScissorState != null || _hasGLSrgb)
+        if ((BrowserStaticPasses & (128 | 256 | 512)) == 0 || _currentScissorState != null || _hasGLSrgb)
             return false;
 
         var target = RtToLoaded(source);
         var buffer = RtToLoaded(scratch);
         var background = target.Name == "enlarged-light-copy" && buffer.Name == "enlarged-light-blur";
         var ao = target.Name == "ambient-occlusion-target" && buffer.Name == "ambient-occlusion-blur-target";
-        if ((!background && !ao) || (BrowserStaticPasses & (background ? 256 : 128)) == 0 ||
+        if ((!background && !ao) || (BrowserStaticPasses & (512 | (background ? 256 : 128))) == 0 ||
             target.Size != buffer.Size || target.ColorFormat != RenderTargetColorFormat.Rgba8Srgb ||
             buffer.ColorFormat != target.ColorFormat || target.SampleParameters != null ||
             buffer.SampleParameters != null || target.DepthStencilHandle != default || buffer.DepthStencilHandle != default)
             return false;
 
-        // The helper sees the same texture on unit zero and as the read attachment.
-        // It writes only after checking the input channels and tap coordinates.
-        BindRenderTargetImmediate(target);
-        var result = clyde_mask_filter(target.Size.X, target.Size.Y, factor, background ? 1 : 0);
+        int result;
+        if ((BrowserStaticPasses & 512) != 0)
+        {
+            // No readback on rejection. The original source is still available
+            // to the stock six-pass blur if any geometry or filter check fails.
+            if (producer == null || producer.Vertices.IsEmpty) return false;
+            fixed (byte* clear = producer.ClearColor)
+            fixed (byte* vertices = producer.Vertices)
+            fixed (byte* indices = producer.Indices)
+                result = clyde_mask_geometry(target.Size.X, target.Size.Y, factor, background ? 1 : 0,
+                    clear, vertices, producer.Vertices.Length / 40, indices, producer.Indices.Length / 2);
+        }
+        else
+        {
+            BindRenderTargetImmediate(target);
+            result = clyde_mask_filter(target.Size.X, target.Size.Y, factor, background ? 1 : 0);
+        }
         if (result < 0)
             throw new InvalidOperationException("WebGL mask transfer failed");
         if (BrowserPhase != null)

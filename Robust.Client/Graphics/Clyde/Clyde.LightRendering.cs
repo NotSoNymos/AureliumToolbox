@@ -898,7 +898,7 @@ namespace Robust.Client.Graphics.Clyde
                 shader.SetUniformMaybe("SRGB_EMU_CONFIG", Vector2.One);
 
             var prefix = BrowserBlurPrefix(rTexture, blurTexture, viewport.Size, factor, proj, view, out var resume);
-            if (!resume && TryBrowserMask(rTexture, blurTexture, factor))
+            if (!resume && TryBrowserMask(rTexture, blurTexture, factor, prefix))
             {
                 // No fifth pass was written. Never mark scratch as reusable.
                 prefix?.Reject();
