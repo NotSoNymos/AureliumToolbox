@@ -20,10 +20,14 @@ internal partial class Clyde
             ("enlarged-light-copy", "enlarged-light-blur") => 4,
             _ => 0,
         };
-        if (flag == 0 || ReferenceEquals(buffer, _currentBoundRenderTarget) || !producer.Recording || producer.Frame != _gameTiming.CurFrame ||
+        // BeforeLighting inherits STENCIL_TEST from the viewport, but these
+        // color-only FBOs have zero stencil bits: no test or write is possible.
+        if (flag == 0 || ReferenceEquals(buffer, _currentBoundRenderTarget) ||
+            !producer.Recording || producer.Frame != _gameTiming.CurFrame ||
             target.BrowserBinding != producer.SourceBinding || _currentScissorState != null ||
             target.Size != buffer.Size || target.ColorFormat != buffer.ColorFormat ||
-            target.IsSrgb != buffer.IsSrgb || IsStencilling || !float.IsFinite(factor))
+            target.IsSrgb != buffer.IsSrgb || !float.IsFinite(factor) ||
+            target.DepthStencilHandle != default || buffer.DepthStencilHandle != default)
         {
             producer.Reject();
             return null;
