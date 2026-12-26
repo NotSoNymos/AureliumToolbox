@@ -96,7 +96,7 @@ namespace Robust.Client.Graphics.Clyde
                 var enumerator = _mapSystem.GetMapChunks(mapGrid.Owner, mapGrid.Comp, worldBounds);
 
 #if FERRITE_BROWSER
-                var aligned = (BrowserStaticPasses & 16) != 0 && eye.Rotation == Angle.Zero &&
+                var aligned = BrowserPackets == null && (BrowserStaticPasses & 16) != 0 && eye.Rotation == Angle.Zero &&
                     eye.Scale * viewport.RenderScale == Vector2.One && matrix.M11 == 1 && matrix.M22 == 1 &&
                     matrix.M12 == 0 && matrix.M21 == 0;
 #endif
@@ -163,6 +163,7 @@ namespace Robust.Client.Graphics.Clyde
                     if (datum.TileCount > 0)
                     {
 #if FERRITE_BROWSER
+                        if (BrowserPackets != null) DrawGridMesh(datum.GridKey, matrix, viewport);
                         if (datum.Floor != null)
                         {
                             SetTexture(TextureUnit.Texture0, datum.Floor);
@@ -183,6 +184,9 @@ namespace Robust.Client.Graphics.Clyde
 #endif
                     if (_drawTileEdges && datum.EdgeCount > 0)
                     {
+#if FERRITE_BROWSER
+                        if (BrowserPackets != null) DrawGridMesh(datum.EdgeKey, matrix, viewport);
+#endif
                         BindVertexArray(datum.EdgeVAO);
                         CheckGlError();
 
@@ -311,6 +315,9 @@ namespace Robust.Client.Graphics.Clyde
             datum.VBO.Use();
             datum.EBO.Reallocate(indexSlice);
             datum.VBO.Reallocate(vertSlice);
+#if FERRITE_BROWSER
+            if (BrowserPackets != null) PublishGridMesh(ref datum.GridKey, vertSlice);
+#endif
 
             datum.TileCount = i;
             datum.Dirty = false;
@@ -393,6 +400,9 @@ namespace Robust.Client.Graphics.Clyde
             datum.EdgeVBO.Use();
             datum.EdgeEBO.Reallocate(indexSlice);
             datum.EdgeVBO.Reallocate(vertSlice);
+#if FERRITE_BROWSER
+            if (BrowserPackets != null) PublishGridMesh(ref datum.EdgeKey, vertSlice);
+#endif
 
             datum.EdgeCount = i;
             datum.EdgeDirty = false;
@@ -452,6 +462,11 @@ namespace Robust.Client.Graphics.Clyde
         {
 #if FERRITE_BROWSER
             ReleaseFloor(data);
+            if (BrowserPackets != null)
+            {
+                ReleaseGridMesh(ref data.GridKey);
+                ReleaseGridMesh(ref data.EdgeKey);
+            }
 #endif
             DeleteVertexArray(data.VAO);
             CheckGlError();
@@ -580,6 +595,8 @@ namespace Robust.Client.Graphics.Clyde
             public OwnedTexture? Floor;
             public Texture? Atlas;
             public bool AllowFloor;
+            public int GridKey;
+            public int EdgeKey;
 #endif
             public bool EdgeDirty = true;
             public bool Dirty = true;
