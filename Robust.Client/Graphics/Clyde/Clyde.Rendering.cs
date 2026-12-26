@@ -445,6 +445,24 @@ namespace Robust.Client.Graphics.Clyde
             SetScissorFull(null);
         }
 
+#if FERRITE_BROWSER
+        private BrowserProducerBuffer? _residentVertices;
+        private BrowserProducerBuffer? _residentIndices;
+
+        private void UploadBrowserBatch<T>(GLBuffer buffer, Span<T> data, ref BrowserProducerBuffer? resident, int limit) where T : unmanaged
+        {
+            var bytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(data);
+            resident ??= new BrowserProducerBuffer(limit);
+            if (resident.Matches(buffer, bytes))
+            {
+                BrowserPhase?.Invoke("uploadSaved", bytes.Length);
+                return;
+            }
+            buffer.Reallocate(data);
+            resident.Uploaded(buffer, bytes);
+            BrowserPhase?.Invoke("upload", bytes.Length);
+        }
+#endif
         private void FlushBatchQueue()
         {
             // Finish any batches that may have been WiP.
@@ -462,7 +480,21 @@ namespace Robust.Client.Graphics.Clyde
             if (BatchVertexIndex != 0)
             {
 #if FERRITE_BROWSER
-                BrowserPhase?.Invoke("upload", BatchVertexIndex * Unsafe.SizeOf<Vertex2D>() + BatchIndexIndex * sizeof(ushort));
+                if ((BrowserStaticPasses & 64) != 0)
+                {
+                    UploadBrowserBatch(BatchVBO, BatchVertexData.AsSpan(0, BatchVertexIndex), ref _residentVertices, 256 * 1024);
+                    if (BatchIndexIndex != 0)
+                        UploadBrowserBatch(BatchEBO, BatchIndexData.AsSpan(0, BatchIndexIndex), ref _residentIndices, 64 * 1024);
+                    BatchVertexIndex = 0;
+                    BatchIndexIndex = 0;
+                }
+                else
+                {
+                    _residentVertices = _residentIndices = null;
+                    BrowserPhase?.Invoke("upload", BatchVertexIndex * Unsafe.SizeOf<Vertex2D>() + BatchIndexIndex * sizeof(ushort));
+                }
+                if (BatchVertexIndex != 0)
+                {
 #endif
                 BatchVBO.Reallocate(new Span<Vertex2D>(BatchVertexData, 0, BatchVertexIndex));
                 BatchVertexIndex = 0;
@@ -473,6 +505,9 @@ namespace Robust.Client.Graphics.Clyde
                 }
 
                 BatchIndexIndex = 0;
+#if FERRITE_BROWSER
+                }
+#endif
             }
 
             ProcessRenderCommands();
