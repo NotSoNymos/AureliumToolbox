@@ -735,6 +735,15 @@ namespace Robust.Client.Graphics.Clyde
                     using (DebugGroup("Entities"))
                     using (_prof.Group("Entities"))
                     {
+#if FERRITE_BROWSER
+                        if (BrowserPackets != null)
+                        {
+                            _entityDepth++;
+                            try { DrawEntities(viewport, worldBounds, worldAABB, eye); }
+                            finally { _entityDepth--; }
+                        }
+                        else
+#endif
                         DrawEntities(viewport, worldBounds, worldAABB, eye);
                     }
 

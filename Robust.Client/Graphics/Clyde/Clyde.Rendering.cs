@@ -218,6 +218,9 @@ namespace Robust.Client.Graphics.Clyde
             // Which will be a real performance bottleneck later.
             // Because this is an UBO, these matrices should be batched as well
             // and switched out during command buffer submit by just modifying the bind points.
+#if FERRITE_BROWSER
+            if (BrowserPackets != null) (_submittedProjection, _submittedView) = (proj, view);
+#endif
             var combined = new ProjViewMatrices(proj, view);
             ProjViewUBO.Reallocate(combined);
         }
@@ -478,6 +481,7 @@ namespace Robust.Client.Graphics.Clyde
             // Finish any batches that may have been WiP.
             BreakBatch();
 #if FERRITE_BROWSER
+            if (BrowserPackets != null) PublishBatch();
             if (_browserWriting is { Recording: true } producer) RecordBrowserBatch(producer);
 #endif
 
@@ -540,6 +544,9 @@ namespace Robust.Client.Graphics.Clyde
 
         private void SetScissorImmediate(bool enable, in UIBox2i box)
         {
+#if FERRITE_BROWSER
+            if (BrowserPackets != null) _submittedClip = enable ? box : null;
+#endif
             if (enable)
             {
                 GL.Enable(EnableCap.ScissorTest);
