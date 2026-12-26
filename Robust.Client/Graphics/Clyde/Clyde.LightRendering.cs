@@ -882,6 +882,17 @@ namespace Robust.Client.Graphics.Clyde
             var factor = facBase * (multiplier / cameraSize);
 
             // Multi-iteration gaussian blur.
+#if FERRITE_BROWSER
+            if (_browserProducers.TryGetValue(rTexture.Handle, out var producer))
+            {
+                producer.Value(blurTexture.Handle);
+                producer.Value(viewport.Size);
+                producer.Value(factor);
+                producer.Value(proj);
+                producer.Value(view);
+                ObserveBrowserProducer(producer, BrowserBlurSource(viewport, rTexture));
+            }
+#endif
             for (var i = 3; i > 0; i--)
             {
                 var scale = (i + 1) * factor;

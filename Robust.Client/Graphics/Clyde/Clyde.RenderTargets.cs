@@ -254,6 +254,9 @@ namespace Robust.Client.Graphics.Clyde
             renderTarget.FramebufferHandle = default;
             CheckGlError();
             _renderTargets.Remove(handle);
+#if FERRITE_BROWSER
+            _browserProducers.Remove(handle);
+#endif
             DeleteTexture(renderTarget.TextureHandle);
 
             if (renderTarget.DepthStencilHandle != default)

@@ -449,6 +449,9 @@ namespace Robust.Client.Graphics.Clyde
         {
             // Finish any batches that may have been WiP.
             BreakBatch();
+#if FERRITE_BROWSER
+            if (_browserWriting is { Recording: true } producer) RecordBrowserBatch(producer);
+#endif
 
             BindVertexArray(BatchVAO.Handle);
             CheckGlError();

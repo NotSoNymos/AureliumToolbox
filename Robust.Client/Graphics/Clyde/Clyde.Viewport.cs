@@ -76,6 +76,9 @@ namespace Robust.Client.Graphics.Clyde
                 _clydeSawmill.Warning($"Viewport {disposeData.Id} ({name ?? "null"}) got leaked");
 
             _viewports.Remove(disposeData.Handle);
+#if FERRITE_BROWSER
+            if (_browserViewport == disposeData.Id) ResetBrowserProducers();
+#endif
             if (disposeData.ClearEvent is not { } clearEvent)
                 return;
 
