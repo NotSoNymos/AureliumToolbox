@@ -82,6 +82,9 @@ namespace Robust.Client.Graphics.Clyde
             unsafe
             {
                 var span = copy.GetPixelSpan();
+#if FERRITE_BROWSER
+                if (BrowserPackets != null) PublishTexture<T>(texture, actualParams, span);
+#endif
                 fixed (T* ptr = span)
                 {
                     // Still bound.
@@ -115,6 +118,9 @@ namespace Robust.Client.Graphics.Clyde
                 name);
 
             // Texture still bound, run glTexImage2D with null data param to specify bounds.
+#if FERRITE_BROWSER
+            if (BrowserPackets != null) PublishTexture<T>(texture, actualParams, default);
+#endif
             DoTexUpload<T>(size.X, size.Y, actualParams.Srgb, null);
 
             return texture;
@@ -323,6 +329,9 @@ namespace Robust.Client.Graphics.Clyde
                 return;
             }
 
+#if FERRITE_BROWSER
+            if (BrowserPackets != null) SendPacket([3, checked((int) textureHandle.Value)], default);
+#endif
             GL.DeleteTexture(loadedTexture.OpenGLObject.Handle);
             CheckGlError();
             _loadedTextures.Remove(textureHandle);
@@ -434,6 +443,11 @@ namespace Robust.Client.Graphics.Clyde
             fixed (T* aPtr = buf)
             {
                 var dstY = loaded.Height - dstTl.Y - size.Y;
+#if FERRITE_BROWSER
+                if (BrowserPackets != null && typeof(T) == typeof(Rgba32))
+                    SendPacket([2, checked((int) texture.TextureId.Value), dstTl.X, dstY, size.X, size.Y],
+                        MemoryMarshal.AsBytes(buf[..checked(size.X * size.Y)]));
+#endif
                 GL.TexSubImage2D(
                     TextureTarget.Texture2D,
                     0,
