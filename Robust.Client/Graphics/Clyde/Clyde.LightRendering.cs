@@ -377,6 +377,10 @@ namespace Robust.Client.Graphics.Clyde
 
             UpdateOcclusionGeometry(mapId, expandedBounds, eye.Position.Position);
 
+#if FERRITE_BROWSER
+            if (BrowserPackets != null)
+                PublishDepthRows(eye, count);
+#endif
             DrawFov(viewport, eye);
 
             if (!_lightManager.DrawLighting)
@@ -1153,6 +1157,17 @@ namespace Robust.Client.Graphics.Clyde
 
             var clipToDiff = new Matrix3x2(uX.X, uX.Y, uY.X, uY.Y, uZero.X, uZero.Y);
 
+#if FERRITE_BROWSER
+            if (BrowserPackets != null)
+            {
+                Span<int> packet = stackalloc int[12];
+                packet[0] = 10;
+                packet[1] = fovShader == _loadedShaders[_fovShaderHandle].Program ? 1 : 0;
+                Surface(packet[2..], _currentBoundRenderTarget);
+                Put(packet[6..], clipToDiff);
+                SendPacket(packet, default);
+            }
+#endif
             fovShader.SetUniformMaybe("clipToDiff", clipToDiff);
             _drawQuad(Vector2.Zero, Vector2.One, Matrix3x2.Identity, fovShader);
         }
@@ -1972,6 +1987,10 @@ namespace Robust.Client.Graphics.Clyde
                 BindVertexArray(_occlusionVao.Handle);
                 CheckGlError();
 
+#if FERRITE_BROWSER
+                if (BrowserPackets != null)
+                    SendPacket([8], MemoryMarshal.AsBytes(arrayBuffer.AsSpan(0, ai)));
+#endif
                 _occlusionVbo.Reallocate(arrayBuffer.AsSpan(0, ai));
                 _occlusionVIVbo.Reallocate(arrayVIBuffer.AsSpan(0, avi));
                 _occlusionEbo.Reallocate(indexBuffer.AsSpan(0, ii));
