@@ -255,7 +255,7 @@ namespace Robust.Client.Graphics.Clyde
             CheckGlError();
             _renderTargets.Remove(handle);
 #if FERRITE_BROWSER
-            _browserProducers.Remove(handle);
+            _browserProducers.Remove(handle.Value);
 #endif
             DeleteTexture(renderTarget.TextureHandle);
 

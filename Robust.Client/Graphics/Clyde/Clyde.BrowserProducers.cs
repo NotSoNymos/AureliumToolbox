@@ -1,6 +1,5 @@
 #if FERRITE_BROWSER
 using System;
-using System.Collections.Generic;
 using Robust.Shared.Graphics;
 using Robust.Shared.Maths;
 
@@ -8,7 +7,7 @@ namespace Robust.Client.Graphics.Clyde;
 
 internal partial class Clyde
 {
-    private readonly Dictionary<ClydeHandle, BrowserProducer> _browserProducers = new();
+    private readonly BrowserProducerPool _browserProducers = new();
     private BrowserProducer? _browserWriting;
     private IEye? _browserEye;
     private long _browserViewport = -1;
@@ -41,12 +40,10 @@ internal partial class Clyde
             _browserEye = eye;
             _browserMap = eye.Position.MapId;
         }
-        if (!_browserProducers.TryGetValue(target.Handle, out var producer))
-        {
-            if (!clear.HasValue || _browserProducers.Count >= 3) return;
-            producer = new BrowserProducer(512 * 1024);
-            _browserProducers.Add(target.Handle, producer);
-        }
+        var producer = clear.HasValue
+            ? _browserProducers.Rent(target.Handle.Value, _gameTiming.CurFrame)
+            : _browserProducers.Find(target.Handle.Value);
+        if (producer == null) return;
         if (clear.HasValue)
         {
             producer.Begin(_gameTiming.CurFrame);

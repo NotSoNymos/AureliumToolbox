@@ -883,7 +883,7 @@ namespace Robust.Client.Graphics.Clyde
 
             // Multi-iteration gaussian blur.
 #if FERRITE_BROWSER
-            if (_browserProducers.TryGetValue(rTexture.Handle, out var producer))
+            if (_browserProducers.Find(rTexture.Handle.Value) is { } producer)
             {
                 producer.Value(blurTexture.Handle);
                 producer.Value(viewport.Size);

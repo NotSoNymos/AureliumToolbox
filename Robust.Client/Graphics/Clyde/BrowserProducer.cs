@@ -52,7 +52,7 @@ internal sealed class BrowserProducer(int capacity)
             return;
         }
         var slot = _bytes.AsSpan(_cursor, bytes.Length);
-        _equal &= _cursor + bytes.Length <= _length && slot.SequenceEqual(bytes);
+        _equal = _equal && _cursor + bytes.Length <= _length && slot.SequenceEqual(bytes);
         if (!_equal) bytes.CopyTo(slot);
         _cursor += bytes.Length;
     }
