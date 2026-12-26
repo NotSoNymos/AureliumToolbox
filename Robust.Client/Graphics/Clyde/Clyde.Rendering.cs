@@ -903,6 +903,16 @@ namespace Robust.Client.Graphics.Clyde
 
                 var count = Math.Min(availableQuads, rects.Length - rectIndex);
 
+#if FERRITE_BROWSER
+                var stencil = (BrowserStaticPasses & 1) != 0 && !applyModulation && count <= StencilQuads &&
+                              _currentBoundRenderTarget.Name == "non-space-grid-stencil";
+                if (stencil && TryRestoreStencil(rects.Slice(rectIndex, count), texCoords))
+                {
+                    rectIndex += count;
+                    _debugStats.LastClydeDrawCalls += count;
+                    continue;
+                }
+#endif
                 for (var i = 0; i < count; i++)
                 {
                     ref readonly var rect = ref rects[rectIndex + i];
@@ -948,6 +958,9 @@ namespace Robust.Client.Graphics.Clyde
                     QuadBatchIndexWrite(BatchIndexData, ref BatchIndexIndex, (ushort) vIdx);
                 }
 
+#if FERRITE_BROWSER
+                if (stencil) SaveStencil(count);
+#endif
                 rectIndex += count;
                 _debugStats.LastClydeDrawCalls += count;
             }

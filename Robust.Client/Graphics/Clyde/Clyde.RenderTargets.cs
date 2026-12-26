@@ -305,6 +305,9 @@ namespace Robust.Client.Graphics.Clyde
                 GL.BindFramebuffer(FramebufferTarget.Framebuffer, rt.FramebufferHandle.Handle);
                 CheckGlError();
             }
+#if FERRITE_BROWSER
+            rt.BrowserBinding++;
+#endif
             _currentBoundRenderTarget = rt;
         }
 
@@ -410,6 +413,9 @@ namespace Robust.Client.Graphics.Clyde
 
         internal sealed class LoadedRenderTarget
         {
+#if FERRITE_BROWSER
+            public long BrowserBinding;
+#endif
             public bool IsWindow;
             public WindowId WindowId;
             public string? Name;
