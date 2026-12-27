@@ -14,6 +14,8 @@ internal partial class Clyde
     // Synchronous borrowing only. The host must consume all three ranges before
     // returning. Never export GL names, CLR references, or unused array tails.
     internal Action<nint, int, nint, int, nint, int>? BrowserPackets = null;
+    // True only while a CPU presenter is accepting this render's command list.
+    internal Func<bool>? BrowserOwnsBatches = null;
     private int[] _packetWords = Array.Empty<int>();
     private Matrix3x2 _submittedProjection;
     private Matrix3x2 _submittedView;
@@ -65,6 +67,7 @@ internal partial class Clyde
         words[0] = _currentBoundRenderTarget.Name switch
         {
             "non-space-grid-stencil" => 17,
+            "GasTileVacuumOverlay-blur" => 19,
             "ambient-occlusion-target" => 18,
             _ => 4,
         };
@@ -157,6 +160,15 @@ internal partial class Clyde
         {
             words[17] = 6;
             words[18] = BitConverter.SingleToInt32Bits(progress);
+        }
+        else if (!instance.Stencil.Enabled && ScreenBufferTexture != null &&
+                 _loadedShaders[instance.ShaderHandle].Name == "/Textures/Shaders/vacuum_desaturation.swsl" &&
+                 instance.Parameters.Count == 2 &&
+                 instance.Parameters.TryGetValue("SCREEN_TEXTURE", out var screen) && ReferenceEquals(screen, ScreenBufferTexture) &&
+                 instance.Parameters.TryGetValue("intensity", out var amount) && amount is float intensity and >= 0f and <= 1f)
+        {
+            words[17] = 7;
+            words[18] = BitConverter.SingleToInt32Bits(intensity);
         }
         else if (instance.BlendMode == ShaderBlendMode.Premultiplied && !instance.Stencil.Enabled &&
                  _loadedShaders[instance.ShaderHandle].Name == "/Textures/Shaders/outline.swsl" &&

@@ -233,7 +233,11 @@ namespace Robust.Client.Graphics.Clyde
             SetProjViewBuffer(proj, view);
         }
 
+#if FERRITE_BROWSER
+        private void ProcessRenderCommands(bool packetOnly = false)
+#else
         private void ProcessRenderCommands()
+#endif
         {
 #if FERRITE_BROWSER
             for (var index = 0; index < _queuedRenderCommands.Count; index++)
@@ -247,7 +251,8 @@ namespace Robust.Client.Graphics.Clyde
                 {
                     case RenderCommandType.DrawBatch:
 #if FERRITE_BROWSER
-                        DrawCommandBatch(ref index);
+                        if (!packetOnly)
+                            DrawCommandBatch(ref index);
 #else
                         DrawCommandBatch(ref command.DrawBatch);
 #endif
@@ -482,6 +487,16 @@ namespace Robust.Client.Graphics.Clyde
             BreakBatch();
 #if FERRITE_BROWSER
             if (BrowserPackets != null) PublishBatch();
+            // State commands still establish the next batch's projection,
+            // target and scissor. Only redundant geometry uploads and draws
+            // disappear. A rejected CPU view re-arms stock GL on the next draw.
+            if (BrowserPackets != null && BrowserOwnsBatches?.Invoke() == true)
+            {
+                BatchVertexIndex = BatchIndexIndex = 0;
+                ProcessRenderCommands(packetOnly: true);
+                _queuedRenderCommands.Clear();
+                return;
+            }
             if (_browserWriting is { Recording: true } producer) RecordBrowserBatch(producer);
 #endif
 
