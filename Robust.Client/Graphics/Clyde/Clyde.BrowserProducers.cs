@@ -34,10 +34,10 @@ internal partial class Clyde
             _browserWriting = null;
             return;
         }
-        if (BrowserPhase == null && (BrowserStaticPasses & (6 | 512)) == 0 || _currentViewport is not { Eye: { } eye } viewport) return;
+        if (BrowserPackets == null && BrowserPhase == null && (BrowserStaticPasses & (6 | 512)) == 0 || _currentViewport is not { Eye: { } eye } viewport) return;
         var surface = RtToLoaded(target);
         if (surface.Name is not ("ambient-occlusion-target" or "enlarged-light-copy" or "non-space-grid-stencil")) return;
-        if (BrowserPhase == null && (BrowserStaticPasses & (surface.Name switch
+        if (BrowserPackets == null && BrowserPhase == null && (BrowserStaticPasses & (surface.Name switch
             {
                 "ambient-occlusion-target" => 2 | 512,
                 "enlarged-light-copy" => 4 | 512,
@@ -105,7 +105,7 @@ internal partial class Clyde
             producer.Value(command.DrawBatch);
             producer.Value(_shaderInstances[command.DrawBatch.ShaderInstance].BlendMode);
         }
-        if ((BrowserStaticPasses & 512) != 0 && _queuedRenderCommands.Count != 0)
+        if ((BrowserPackets != null || (BrowserStaticPasses & 512) != 0) && _queuedRenderCommands.Count != 0)
         {
             ref var draw = ref _queuedRenderCommands[0].DrawBatch;
             var size = _currentRenderTarget.Size;
