@@ -74,15 +74,17 @@ internal partial class Clyde
             return;
         }
         var source = RtToLoaded(target);
-        if (source.Name != "enlarged-light-copy" || prefix == null || prefix.Vertices.IsEmpty)
+        var ao = source.Name == "ambient-occlusion-target";
+        if ((!ao && source.Name != "enlarged-light-copy") || prefix == null || prefix.Vertices.IsEmpty)
             return;
-        Span<int> packet = stackalloc int[8];
-        packet[0] = 13;
+        Span<int> packet = stackalloc int[9];
+        packet[0] = ao ? 16 : 13;
         packet[1] = source.Size.X;
         packet[2] = source.Size.Y;
         packet[3] = BitConverter.SingleToInt32Bits(factor);
-        prefix.ClearColor.CopyTo(MemoryMarshal.AsBytes(packet[4..]));
-        SendPacket(packet, prefix.Vertices, MemoryMarshal.Cast<byte, ushort>(prefix.Indices));
+        prefix.ClearColor.CopyTo(MemoryMarshal.AsBytes(packet[4..8]));
+        packet[8] = checked((int) source.TextureHandle.Value);
+        SendPacket(packet[..(ao ? 9 : 8)], prefix.Vertices, MemoryMarshal.Cast<byte, ushort>(prefix.Indices));
     }
 }
 #endif
