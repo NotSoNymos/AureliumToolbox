@@ -488,6 +488,9 @@ namespace Robust.Client.Graphics.Clyde
             var lastCurveFactor = float.NaN;
             Texture? lastMask = null;
 
+#if FERRITE_BROWSER
+            if (BrowserPackets != null) BeginBrowserLights(count);
+#endif
             using (_prof.Group("Draw Lights"))
             {
                 for (var i = 0; i < count; i++)
@@ -568,10 +571,18 @@ namespace Robust.Client.Graphics.Clyde
 
                     (matrix.M31, matrix.M32) = lightPos;
 
+#if FERRITE_BROWSER
+                    if (BrowserPackets != null)
+                        RecordBrowserLight(i, mask != null, lightPos, offset, lastRange, lastPower, lastColor,
+                            lastSoftness, lastFalloff, lastCurveFactor, lightData.ShadowMapIndex);
+#endif
                     _drawQuad(-offset, offset, matrix, lightShader);
                 }
             }
 
+#if FERRITE_BROWSER
+            if (BrowserPackets != null) PublishBrowserLights(count);
+#endif
             ResetBlendFunc();
             IsStencilling = false;
 
@@ -902,6 +913,7 @@ namespace Robust.Client.Graphics.Clyde
                 shader.SetUniformMaybe("SRGB_EMU_CONFIG", Vector2.One);
 
             var prefix = BrowserBlurPrefix(rTexture, blurTexture, viewport.Size, factor, proj, view, out var resume);
+            if (BrowserPackets != null) PublishBrowserBlur(viewport, rTexture, factor, prefix);
             if (!resume && TryBrowserMask(rTexture, blurTexture, factor, prefix))
             {
                 // No fifth pass was written. Never mark scratch as reusable.
@@ -989,6 +1001,11 @@ namespace Robust.Client.Graphics.Clyde
             var cameraSize = eye.Zoom.Y * viewport.Size.Y * (1 / viewport.RenderScale.Y) / EyeManager.PixelsPerMeter;
             // 7e-3f is just a magic factor that makes it look ok.
             var factor = 7e-3f * (refCameraHeight / cameraSize);
+#if FERRITE_BROWSER
+            if (BrowserPackets != null)
+                SendPacket([15, checked((int) viewport.LightRenderTarget.Texture.TextureId.Value),
+                    BitConverter.SingleToInt32Bits(factor), _occlusionMaskDataLength], default);
+#endif
 
             // Multi-iteration gaussian blur.
             for (var i = 3; i > 0; i--)
@@ -1867,6 +1884,10 @@ namespace Robust.Client.Graphics.Clyde
                 BindVertexArray(_occlusionMaskVao.Handle);
                 CheckGlError();
 
+#if FERRITE_BROWSER
+                if (BrowserPackets != null)
+                    PublishBrowserWalls(arrayMaskBuffer.AsSpan(0, ami), indexMaskBuffer.AsSpan(0, imi));
+#endif
                 _occlusionMaskVbo.Reallocate(arrayMaskBuffer.AsSpan(0, ami));
                 _occlusionMaskEbo.Reallocate(indexMaskBuffer.AsSpan(0, imi));
             }
