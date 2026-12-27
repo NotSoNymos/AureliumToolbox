@@ -60,7 +60,14 @@ internal partial class Clyde
         if (_packetWords.Length < length) Array.Resize(ref _packetWords, length * 2);
         var words = _packetWords.AsSpan(0, length);
         words.Clear();
-        words[0] = 4;
+        // Both targets are rendered inside DrawEntities, but neither is a
+        // sprite span. The AO mesh is sent at blur time with its filter radius.
+        words[0] = _currentBoundRenderTarget.Name switch
+        {
+            "non-space-grid-stencil" => 17,
+            "ambient-occlusion-target" => 18,
+            _ => 4,
+        };
         Surface(words[1..], _currentBoundRenderTarget);
         words[5] = _entityDepth > 0 && _currentViewport is { } vp ? checked((int) vp.RenderTarget.Texture.TextureId.Value) : 0;
         Put(words[6..], _submittedProjection);
@@ -139,6 +146,17 @@ internal partial class Clyde
             words[17] = 2;
             words[18] = checked((int) texture.TextureId.Value);
             Put(words[19..], rect);
+        }
+        if (draw.TextureId == _stockTextureWhite.TextureId)
+            words[23] = 1;
+        var stencil = instance.Stencil;
+        if (stencil is { Enabled: true, Ref: 1, WriteMask: -1, ReadMask: -1 } && instance.Parameters.Count == 0)
+        {
+            if (stencil is { Func: StencilFunc.Always, Op: StencilOp.Replace } &&
+                _loadedShaders[instance.ShaderHandle].Name == "/Textures/Shaders/stencil_mask.swsl")
+                words[17] = 3;
+            else if (words[17] == 1 && stencil is { Func: StencilFunc.Equal, Op: StencilOp.Keep })
+                words[17] = 4;
         }
         // Material zero explicitly ends the supported span, e.g. for outlines.
     }
