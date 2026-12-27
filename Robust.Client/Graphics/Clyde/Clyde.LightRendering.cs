@@ -379,7 +379,19 @@ namespace Robust.Client.Graphics.Clyde
 
 #if FERRITE_BROWSER
             if (BrowserPackets != null)
+            {
                 PublishDepthRows(eye, count);
+                // No hard projection is submitted for this eye. Name the
+                // viewport explicitly; a missing projection is not permission.
+                if (!eye.DrawFov)
+                {
+                    Span<int> packet = stackalloc int[6];
+                    packet[0] = 10;
+                    packet[1] = 2;
+                    Surface(packet[2..], RtToLoaded(viewport.RenderTarget));
+                    SendPacket(packet, default);
+                }
+            }
 #endif
             DrawFov(viewport, eye);
 
