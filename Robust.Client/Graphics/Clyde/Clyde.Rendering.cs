@@ -487,6 +487,8 @@ namespace Robust.Client.Graphics.Clyde
             BreakBatch();
 #if FERRITE_BROWSER
             if (BrowserPackets != null) PublishBatch();
+            // Blur packets need the mask vertices even when GL won't draw them.
+            if (_browserWriting is { Recording: true } producer) RecordBrowserBatch(producer);
             // State commands still establish the next batch's projection,
             // target and scissor. Only redundant geometry uploads and draws
             // disappear. A rejected CPU view re-arms stock GL on the next draw.
@@ -497,7 +499,6 @@ namespace Robust.Client.Graphics.Clyde
                 _queuedRenderCommands.Clear();
                 return;
             }
-            if (_browserWriting is { Recording: true } producer) RecordBrowserBatch(producer);
 #endif
 
             BindVertexArray(BatchVAO.Handle);
