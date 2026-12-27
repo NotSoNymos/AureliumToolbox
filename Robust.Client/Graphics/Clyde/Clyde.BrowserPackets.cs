@@ -147,6 +147,12 @@ internal partial class Clyde
             words[18] = checked((int) texture.TextureId.Value);
             Put(words[19..], rect);
         }
+        else if (instance.BlendMode == ShaderBlendMode.Premultiplied && !instance.Stencil.Enabled &&
+                 _loadedShaders[instance.ShaderHandle].Name == "/Textures/Shaders/outline.swsl" &&
+                 IsBrowserSelectionOutline(instance))
+        {
+            words[17] = 5;
+        }
         if (draw.TextureId == _stockTextureWhite.TextureId)
             words[23] = 1;
         var stencil = instance.Stencil;
@@ -158,7 +164,20 @@ internal partial class Clyde
             else if (words[17] == 1 && stencil is { Func: StencilFunc.Equal, Op: StencilOp.Keep })
                 words[17] = 4;
         }
-        // Material zero explicitly ends the supported span, e.g. for outlines.
+        // Material zero always ends the supported span.
+    }
+
+    // Only the captured, light-dependent SelectionOutline variant. A custom
+    // color, zoom, fullbright or in-range shader requires another material.
+    private static bool IsBrowserSelectionOutline(LoadedShaderInstance instance)
+    {
+        var p = instance.Parameters;
+        return p.Count == 5 &&
+               p.TryGetValue("outline_color", out var tint) && tint is Color { R: 1f, G: 0f, B: 0f, A: 1f / 3f } &&
+               p.TryGetValue("outline_width", out var width) && width is 2f &&
+               p.TryGetValue("light_gamma", out var gamma) && gamma is 1.5f &&
+               p.TryGetValue("light_boost", out var boost) && boost is 2f &&
+               p.TryGetValue("light_whitepoint", out var white) && white is 48f;
     }
 }
 #endif
