@@ -147,6 +147,14 @@ internal partial class Clyde
             words[18] = checked((int) texture.TextureId.Value);
             Put(words[19..], rect);
         }
+        else if (draw.TextureId == _stockTextureWhite.TextureId && !instance.Stencil.Enabled &&
+                 _loadedShaders[instance.ShaderHandle].Name == "/Textures/Shaders/cooldown.swsl" &&
+                 instance.Parameters.Count == 1 && instance.Parameters.TryGetValue("progress", out var value) &&
+                 value is float progress and >= -1f and <= 1f)
+        {
+            words[17] = 6;
+            words[18] = BitConverter.SingleToInt32Bits(progress);
+        }
         else if (instance.BlendMode == ShaderBlendMode.Premultiplied && !instance.Stencil.Enabled &&
                  _loadedShaders[instance.ShaderHandle].Name == "/Textures/Shaders/outline.swsl" &&
                  IsBrowserSelectionOutline(instance))
