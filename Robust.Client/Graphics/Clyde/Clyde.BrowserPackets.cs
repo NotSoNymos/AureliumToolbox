@@ -139,7 +139,10 @@ internal partial class Clyde
             words[17] = 1;
         }
         else if (_loadedShaders[instance.ShaderHandle].Name == "/Textures/Shaders/displacement.swsl" &&
-                 instance.Parameters.Count == 2 &&
+                 // Duplicated stock instances carry the prototype's explicit scale.
+                 // The CPU sampler only implements the 127-texel displacement range.
+                 instance.Parameters.Count == 3 &&
+                 instance.Parameters.TryGetValue("displacementSize", out var scale) && scale is 127f &&
                  instance.Parameters.TryGetValue("displacementMap", out var map) && map is ClydeTexture texture &&
                  instance.Parameters.TryGetValue("displacementUV", out var uv) && uv is Vector4 rect)
         {
