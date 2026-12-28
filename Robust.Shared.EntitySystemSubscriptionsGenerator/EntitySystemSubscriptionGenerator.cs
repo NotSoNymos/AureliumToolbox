@@ -27,7 +27,11 @@ public class EntitySystemSubscriptionGenerator : IIncrementalGenerator
                 GetEntityTypeCandidatesContainingAnnotatedMethods(context, LocalSubscriptionMemberAttributeName)
             ) // Get all candidate types containing subscription annotated methods
             .SelectMany((array, _) =>
-                array.ToImmutableHashSet(PartialTypeInfo.WithoutLocationEqualityComparer)) // Dedupe
+                // Hash iteration varies across compiler processes and changes portable PDB document order.
+                // Sort systems only; the subscription order within each system is significant.
+                array.ToImmutableHashSet(PartialTypeInfo.WithoutLocationEqualityComparer)
+                    .OrderBy(static type => type.GetMetadataName(), StringComparer.Ordinal)
+                    .ToImmutableArray())
             .Combine(context.CompilationProvider)
             .Select((inputs, cancel) =>
                 {
